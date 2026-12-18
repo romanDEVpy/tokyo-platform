@@ -16,9 +16,17 @@ export function createFilm(renderer:WebGPURenderer, camera:T.PerspectiveCamera,
   const { quad,stNode,rtUV,sceneHDR,blurTex,point,lod0,timeU,exposureU }=p
   const bloom=uniform(0), shafts=uniform(0), grain=uniform(0), vignette=uniform(0)
   const saturation=uniform(1), flare=uniform(0), occlusion=uniform(1)
+  const contrast=uniform(1), warmth=uniform(0), distortion=uniform(0), aberration=uniform(0)
   const film=quad(Fn(()=>{
-    const u=stNode(), coords=rtUV(u), pos=point(u).toVar()
+    const lens=stNode().mul(2).sub(1), r2=dot(lens,lens)
+    const warp=lens.mul(distortion.mul(r2.mul(.032).sub(.065)).add(1))
+    const u=warp.mul(.5).add(.5), coords=rtUV(u), pos=point(u).toVar()
     const rgb=sceneHDR.sample(coords).level(lod0).rgb.toVar()
+    If(aberration.greaterThan(0),()=>{
+      const shift=warp.mul(r2).mul(aberration)
+      rgb.r.assign(sceneHDR.sample(rtUV(u.add(shift))).level(lod0).r)
+      rgb.b.assign(sceneHDR.sample(rtUV(u.sub(shift))).level(lod0).b)
+    })
     if(!compact)If(p.hasMotionU.greaterThan(.5),()=>{rgb.assign(p.expose(u,pos,rgb))})
     rgb.assign(mix(rgb,p.contact(rgb,u,pos),occlusion))
     const glow=vec3(0).toVar()
@@ -27,11 +35,11 @@ export function createFilm(renderer:WebGPURenderer, camera:T.PerspectiveCamera,
     rgb.addAssign(glow.mul(bloom))
     If(shafts.greaterThan(0),()=>{rgb.addAssign(p.sampleBilateralVolume(u,pos.z.negate()).mul(shafts))})
     rgb.addAssign(p.sunlight(u).mul(flare))
-    const lens=u.mul(2).sub(1)
+    rgb.mulAssign(vec3(warmth.mul(.24).add(1),1,warmth.mul(-.27).add(1)))
     rgb.mulAssign(float(1).sub(vignette.mul(dot(lens,lens))))
     const tone=p.shoulder(rgb.mul(exposureU)).toVar()
     const luma=dot(tone,vec3(.23,.69,.08))
-    tone.assign(mix(vec3(luma),tone,saturation))
+    tone.assign(mix(vec3(luma),tone,saturation).sub(.18).mul(contrast).add(.18))
     tone.addAssign(vec3(.0015,.006,.012).mul(smoothstep(0,.32,luma).oneMinus()))
     const noise=p.noise(p.fragCoord().add(fract(timeU.mul(13)).mul(243))).sub(.5)
     const encoded:any=sRGBTransferOETF(max(tone,vec3(0)))
@@ -42,6 +50,10 @@ export function createFilm(renderer:WebGPURenderer, camera:T.PerspectiveCamera,
     resize(w:number,h:number){p.size(w,h);reset=true},
     reset(){reset=true},
     draw(time:number,dt:number,look:Look){
+      contrast.value=look.contrast
+      warmth.value=look.warmth
+      aberration.value=look.aberration
+      distortion.value=look.distortion
       exposureU.value=look.exposure
       bloom.value=look.bloom
       grain.value=look.grain

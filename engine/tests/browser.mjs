@@ -30,7 +30,7 @@ try{
     })
     await page.goto('http://127.0.0.1:'+host.address().port)
     const details=await page.evaluate(async backend=>{
-      const {createEngine,THREE:T,mergeStatic}=await import('/koenji.js')
+      const {createEngine,THREE:T,mergeStatic,applyStudioProfile}=await import('/koenji.js')
       const host=document.querySelector('main')
       const app=await createEngine(host,{position:[0,1.8,5],target:[0,1,0],autoStart:false,backend,orbit:true})
       window.app=app
@@ -44,7 +44,31 @@ try{
       if(combined.geometry.boundingBox.max.x<2.8)throw Error('Incorrect merge transform')
       combined.geometry.dispose()
       app.scene.add(box)
-      app.addWater({width:8,depth:8})
+      const water=app.addWater({width:8,depth:8})
+      app.setLighting({elevation:22,azimuth:140,fill:1.1,fogDensity:.004,power:4,softness:1})
+      if(app.scene.fog.density!==.004||app.sun.intensity!==4)throw Error('Light rig')
+      const previous=app.scene.environment
+      app.captureEnvironment([0,1.2,0],{size:128,exclude:[box]})
+      if(previous===app.scene.environment||!box.visible||!water.mesh.visible)throw Error('Probe')
+      app.clearCapture()
+      if(previous!==app.scene.environment)throw Error('Probe restore')
+      app.render()
+      water.dispose()
+      const mirror=app.addReflector({width:8,depth:8,kind:'wet',roughness:.08,strength:.8})
+      const panel=app.addReflector({width:4,depth:4,position:[0,1,-2],rotation:[0,0,0]})
+      app.render()
+      panel.dispose()
+      mirror.strength=0
+      if(mirror.mesh.visible)throw Error('Disabled reflector')
+      mirror.strength=.95
+      Object.assign(app.look,{contrast:1.06,aberration:.00035,distortion:1,warmth:.22})
+      const profile={mode:'station',version:1,settings:{...app.look,power:1,fill:1,
+        reflections:1,roughness:.7,softness:1.6,fogDensity:.005,wet:.76,blur:.2,fov:49}}
+      for(let i=0;i<2;i++)applyStudioProfile(app,profile,{root:box,floor:mirror})
+      if(box.material.roughness!==.7||mirror.strength!==.76||app.camera.fov!==49)throw Error('Studio profile')
+      let invalid=false
+      try{applyStudioProfile(app,{...profile,settings:{...profile.settings,power:-10}})}catch{invalid=true}
+      if(!invalid||app.sun.intensity!==5.1)throw Error('Profile validation')
       let calls=0
       const off=app.onFrame(()=>calls++)
       app.render()

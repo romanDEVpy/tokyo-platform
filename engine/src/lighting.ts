@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Preset, Point } from './index'
+import type { Preset, Point, Lighting } from './index'
 
 const profiles = {
   sunset: {dir:[.55,.245,-.8], color:0xffbc82, power:5.1, ground:0x796256, horizon:0xffce98, zenith:0x5886bf, fill:1.04},
@@ -30,7 +30,9 @@ export function lights(scene:T.Scene, sun:T.DirectionalLight, size:number){
     sun.shadow.normalBias=radius*.00065
     sun.shadow.needsUpdate=true
   }
+  let selected:Preset='sunset'
   function apply(name:Preset) {
+    selected=name
     const profile=profiles[name]
     direction.fromArray(profile.dir).normalize()
     aim(sun.target.position.toArray(),radius)
@@ -39,7 +41,13 @@ export function lights(scene:T.Scene, sun:T.DirectionalLight, size:number){
     fill.color.setHex(profile.zenith)
     fill.groundColor.setHex(profile.ground)
     fill.intensity=profile.fill
-    const horizon=new T.Color(profile.horizon)
+    scene.environmentIntensity=.73
+    scene.fog=name==='studio'?null:new T.FogExp2(new T.Color(profile.horizon),.0076)
+    paint()
+  }
+  function paint(){
+    const name=selected
+    const horizon=new T.Color(profiles[name].horizon)
     const w=512,h=256
     const data=new Uint16Array(w*h*4)
     const dir=new T.Vector3(), rgb=new T.Color()
@@ -54,7 +62,7 @@ export function lights(scene:T.Scene, sun:T.DirectionalLight, size:number){
         rgb.copy(horizon).lerp(y>0?fill.color:fill.groundColor,Math.pow(Math.abs(y),.6))
         if(name!=='studio'){
           const glare=.028/(dist*dist+.015)+Math.exp(-dist*dist*3600)*12
-          const gain=glare*profile.power*.5
+          const gain=glare*sun.intensity*.5
           rgb.r+=sun.color.r*gain;rgb.g+=sun.color.g*gain;rgb.b+=sun.color.b*gain
         }else if(y>0 && Math.abs(dir.z)<.43 && Math.abs(dir.x)>.58)rgb.multiplyScalar(4)
         const k=(j*w+i)*4
@@ -69,8 +77,29 @@ export function lights(scene:T.Scene, sun:T.DirectionalLight, size:number){
     sky.needsUpdate=true
     scene.background=showCustom && custom ? custom:sky
     scene.environment=custom??sky
-    scene.environmentIntensity=.73
-    scene.fog=name==='studio'?null:new T.FogExp2(horizon,.0076)
+  }
+  function adjust(o:Lighting){
+    const oldPower=sun.intensity
+    const oldDirection=direction.clone()
+    if(o.power!==undefined)sun.intensity=o.power
+    if(o.color!==undefined)sun.color.set(o.color)
+    if(o.fill!==undefined)fill.intensity=o.fill
+    if(o.softness!==undefined)sun.shadow.radius=o.softness
+    if(o.environment!==undefined)scene.environmentIntensity=o.environment
+    if(o.fogDensity!==undefined||o.fogColor!==undefined){
+      const fog=scene.fog instanceof T.FogExp2?scene.fog:new T.FogExp2(new T.Color(profiles[selected].horizon),0)
+      if(o.fogDensity!==undefined)fog.density=o.fogDensity
+      if(o.fogColor!==undefined)fog.color.set(o.fogColor)
+      scene.fog=fog
+    }
+    if(o.azimuth!==undefined||o.elevation!==undefined){
+      const angles=new T.Spherical().setFromVector3(direction)
+      if(o.azimuth!==undefined)angles.theta=T.MathUtils.degToRad(o.azimuth)
+      if(o.elevation!==undefined)angles.phi=T.MathUtils.degToRad(90-o.elevation)
+      direction.setFromSpherical(angles.makeSafe())
+      aim(sun.target.position.toArray(),radius)
+    }
+    if(oldDirection.distanceToSquared(direction)>1e-14||oldPower!==sun.intensity||o.color!==undefined)paint()
   }
   function environment(texture:T.Texture,background:boolean){
     custom?.dispose()
@@ -80,7 +109,7 @@ export function lights(scene:T.Scene, sun:T.DirectionalLight, size:number){
     scene.environment=texture
     scene.background=background?texture:sky!
   }
-  return {apply,aim,environment,dispose(){
+  return {apply,aim,environment,adjust,current:()=>custom??sky!,dispose(){
     custom?.dispose()
     sky?.dispose()
     sun.shadow.dispose()

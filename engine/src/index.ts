@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { WebGPURenderer } from 'three/webgpu'
+import { planar } from './reflections'
+import { PMREMGenerator, WebGPURenderer } from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
@@ -18,6 +19,10 @@ export interface Look {
   shafts:number
   flare:number
   saturation:number
+  contrast:number
+  warmth:number
+  distortion:number
+  aberration:number
   grain:number
   vignette:number
   ao:number
@@ -31,6 +36,7 @@ export interface Options {
   position?:Point
   target?:Point
   fov?:number
+  reversedDepthBuffer?:boolean
   orbit?:boolean
   maxPixels?:number
   shadowRadius?:number
@@ -55,6 +61,31 @@ export interface Water {
   mesh:T.Mesh
   dispose():void
 }
+export interface Lighting {
+  azimuth?:number
+  elevation?:number
+  power?:number
+  color?:T.ColorRepresentation
+  fill?:number
+  fogDensity?:number
+  fogColor?:T.ColorRepresentation
+  environment?:number
+  softness?:number
+}
+export interface ReflectorOptions {
+  width:number
+  depth:number
+  position?:Point
+  rotation?:Point
+  kind?:'mirror'|'wet'
+  strength?:number
+  roughness?:number
+  resolutionScale?:number
+}
+export interface Reflector extends Water {
+  strength:number
+  roughness:number
+}
 export interface Engine {
   readonly canvas:HTMLCanvasElement
   readonly scene:T.Scene
@@ -66,6 +97,10 @@ export interface Engine {
   readonly sun:T.DirectionalLight
   readonly look:Look
   addWater(options:WaterOptions):Water
+  addReflector(options:ReflectorOptions):Reflector
+  setLighting(options:Lighting):void
+  captureEnvironment(position:Point,options?:{size?:128|256|512,exclude?:T.Object3D[],near?:number,far?:number}):void
+  clearCapture():void
   setPreset(name:Preset):void
   setShadowBounds(center:Point,radius:number):void
   loadEnvironment(url:string,background?:boolean):Promise<void>
@@ -148,7 +183,7 @@ export async function createEngine(host:HTMLElement,options:Options={}):Promise<
   const pixelBudget=options.maxPixels??(requested==='cinema'?3500000:1250000)
   if(!(pixelBudget>=1 && Number.isFinite(pixelBudget)))throw RangeError('maxPixels must be positive')
   const renderer=new WebGPURenderer({
-    canvas,forceWebGL:options.backend==='webgl2',powerPreference:'high-performance',
+    canvas,reversedDepthBuffer:options.reversedDepthBuffer??false,forceWebGL:options.backend==='webgl2',powerPreference:'high-performance',
     alpha:!!options.transparent,antialias:requested==='lite'||!!options.transparent
   })
   try {await renderer.init()}catch(cause){
@@ -165,6 +200,8 @@ export async function createEngine(host:HTMLElement,options:Options={}):Promise<
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(options.fov??48,1,.04,500)
   camera.coordinateSystem=renderer.coordinateSystem
+  if(renderer.reversedDepthBuffer)Object.assign(camera,{_reversedDepth:true})
+  camera.updateProjectionMatrix()
   camera.position.fromArray(options.position??[4,2.4,6])
   const target=new T.Vector3().fromArray(options.target??[0,1,0])
   camera.lookAt(target)
@@ -179,12 +216,21 @@ export async function createEngine(host:HTMLElement,options:Options={}):Promise<
   renderer.shadowMap.type=T.PCFShadowMap
   const rig=lights(scene,sun,quality==='cinema'?2048:quality==='lite'?768:1024)
   const look:Look={exposure:1.08,bloom:.105,shafts:.9,flare:.65,grain:.013,vignette:.14,
-    saturation:.97,ao:1,motionBlur:true,...options.look}
+    contrast:1,warmth:0,distortion:0,aberration:0,saturation:.97,ao:1,motionBlur:true,...options.look}
   const film=quality==='lite'?null:createFilm(renderer,camera,scene,sun,quality==='balanced')
   if(film)renderer.outputColorSpace=T.LinearSRGBColorSpace
   else renderer.toneMapping=T.ACESFilmicToneMapping
   function resetHistory(){film?.reset()}
+  let probe:T.RenderTarget|undefined
+  function clearCapture(){
+    if(!probe)return
+    scene.environment=rig.current()
+    probe.dispose()
+    probe=undefined
+    resetHistory()
+  }
   function setPreset(name:Preset){
+    clearCapture()
     rig.apply(name)
     if(options.transparent)scene.background=null
     resetHistory()
@@ -193,6 +239,13 @@ export async function createEngine(host:HTMLElement,options:Options={}):Promise<
   rig.aim(target.toArray(),options.shadowRadius??18)
   const models=new Set<Model>()
   const pools=new Set<Water>()
+  const mirrors=new Map<Reflector,ReturnType<typeof planar>>()
+  function hidden<R>(objects:T.Object3D[],fn:()=>R){
+    const visible=[...new Set(objects)].filter(o=>o.visible)
+    visible.forEach(o=>o.visible=false)
+    try{return fn()}finally{visible.forEach(o=>o.visible=true)}
+  }
+  const surfaces=()=>Array.from(pools,w=>w.mesh)
   const callbacks=new Set<(dt:number,t:number)=>void>()
   const ray=new T.Raycaster()
   let running=false, visible=true, disposed=false, time=0, last=0, raf=0
@@ -256,6 +309,7 @@ export async function createEngine(host:HTMLElement,options:Options={}):Promise<
     const id=++envRevision
     const texture=await new HDRLoader().loadAsync(url)
     if(disposed||id!==envRevision){texture.dispose();return}
+    clearCapture()
     rig.environment(texture,background)
     if(options.transparent)scene.background=null
     resetHistory()
@@ -267,6 +321,8 @@ export async function createEngine(host:HTMLElement,options:Options={}):Promise<
     callbacks.forEach(fn=>fn(delta,time))
     if(disposed)return
     controls?.update(delta)
+    const active=[...mirrors].filter(([m])=>m.mesh.visible && m.strength>0)
+    if(active.length)hidden(surfaces(),()=>{for(const [,m] of active)m.draw(renderer,scene,camera)})
     if(film)film.draw(time,delta,look)
     else {
       renderer.toneMappingExposure=look.exposure
@@ -316,6 +372,53 @@ export async function createEngine(host:HTMLElement,options:Options={}):Promise<
   return {
     scene,camera,sun,controls,renderer,canvas,look,backend,quality,
     start,pause,render,resize,fit,resetHistory,setPreset,setShadowBounds:rig.aim,loadModel,loadEnvironment,
+    setLighting(settings){
+      rig.adjust(settings)
+      if(probe)scene.environment=probe.texture
+      if(options.transparent)scene.background=null
+      resetHistory()
+    },
+    clearCapture,
+    captureEnvironment(position,{size=256,exclude=[],near=.04,far=camera.far}={}){
+      if(disposed)throw Error('Engine disposed')
+      const filter=new PMREMGenerator(renderer)
+      const prev=scene.environment
+      try{
+        scene.environment=rig.current()
+        const next=hidden([...surfaces(),...exclude],()=>filter.fromScene(scene,0,near,far,{
+          position:new T.Vector3(...position),size
+        }))
+        scene.environment=next.texture
+        probe?.dispose()
+        probe=next
+        resetHistory()
+      }catch(error){scene.environment=prev;throw error}
+      finally{filter.dispose()}
+    },
+    addReflector(options){
+      const scale=options.resolutionScale??(quality==='cinema'?.75:.45)
+      if(!(scale>0&&scale<=1&&options.width>0&&options.depth>0))throw RangeError('Invalid reflector dimensions')
+      const plane=planar(options,scale)
+      const {mesh}=plane
+      const surface:Reflector={mesh,
+        get strength(){return plane.strength.value},
+        set strength(v){plane.strength.value=T.MathUtils.clamp(v,0,1);mesh.visible=v>0},
+        get roughness(){return plane.roughness.value},
+        set roughness(v){plane.roughness.value=T.MathUtils.clamp(v,0,1)},
+        dispose(){
+          if(!pools.delete(surface))return
+          mirrors.delete(surface)
+          disposeObject(mesh)
+          resetHistory()
+        }
+      }
+      surface.strength=surface.strength
+      surface.roughness=surface.roughness
+      scene.add(mesh)
+      mirrors.set(surface,plane)
+      pools.add(surface)
+      return surface
+    },
     addWater(options){
       const {mesh,time}=pool(options,quality==='cinema'?.75:.45)
       scene.add(mesh)
@@ -353,6 +456,7 @@ export async function createEngine(host:HTMLElement,options:Options={}):Promise<
       pools.forEach(w=>w.dispose())
       models.forEach(m=>m.dispose())
       film?.dispose()
+      clearCapture()
       rig.dispose()
       scene.clear()
       canvas.remove()
@@ -429,6 +533,53 @@ export function defineViewer(name='koenji-viewer'):void {
         this.active=undefined
         fail(error instanceof Error?error:new Error(String(error)))
       }
+    }
+  })
+}
+
+const baseRoughness=new WeakMap<T.MeshStandardMaterial,number>()
+
+/** Apply a v1 studio JSON profile. Station light multipliers are translated
+ * to the generic sunset rig. The caller chooses which surfaces may change. */
+export function applyStudioProfile(app:Engine,profile:unknown,
+  targets:{root?:T.Object3D,floor?:Reflector}={}):void {
+  const data=profile as {mode:string,version:number,settings:Record<string,unknown>}
+  if(!data || data.version!==1 || !['station','model'].includes(data.mode) || !data.settings)
+    throw Error('Expected a Koenji Studio v1 profile')
+  const s=data.settings
+  function read(key:string,min:number,max:number):number{
+    const n=s[key]
+    if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)throw Error('Invalid setting '+key)
+    return n
+  }
+  const station=data.mode==='station'
+  const next:Look={
+    contrast:read('contrast',.6,1.4),warmth:read('warmth',-1,1),distortion:read('distortion',0,1),
+    aberration:read('aberration',0,.0015),saturation:read('saturation',0,2),grain:read('grain',0,.06),
+    flare:read('flare',0,2),vignette:read('vignette',0,.42),bloom:read('bloom',0,.45),
+    shafts:read('shafts',0,2),exposure:read('exposure',.15,3),ao:read('ao',0,1),
+    motionBlur:s.motionBlur!==false
+  }
+  const light:Lighting={
+    power:read('power',0,station?3:12)*(station?5.1:1),fill:read('fill',0,3)*(station?1.04:1),
+    environment:read('reflections',0,3)*(station?.73:1),
+    fogDensity:read('fogDensity',0,.045),softness:read('softness',0,6),
+    azimuth:station?145.5:read('azimuth',-180,180),elevation:station?14.15:read('elevation',1,89)
+  }
+  const fov=read('fov',28,92),roughness=read('roughness',.1,2),wet=read('wet',0,1),blur=read('blur',0,1)
+  Object.assign(app.look,next)
+  app.camera.fov=fov
+  app.camera.updateProjectionMatrix()
+  app.setLighting(light)
+  if(targets.floor){
+    targets.floor.strength=wet
+    targets.floor.roughness=blur
+  }
+  targets.root?.traverse(o=>{
+    for(const m of [(o as T.Mesh).material].flat()){
+      if(!(m instanceof T.MeshStandardMaterial))continue
+      if(!baseRoughness.has(m))baseRoughness.set(m,m.roughness)
+      m.roughness=Math.min(1,baseRoughness.get(m)!*roughness)
     }
   })
 }

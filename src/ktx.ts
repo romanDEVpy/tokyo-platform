@@ -1,3 +1,4 @@
+import { asset } from './asset'
 import * as T from 'three'
 import type { WebGPURenderer } from 'three/webgpu'
 import { ZSTDDecoder } from 'three/addons/libs/zstddec.module.js'
@@ -26,7 +27,7 @@ export function checkTextureSupport(renderer:WebGPURenderer){
 }
 
 export async function readTexture(name:string):Promise<T.Texture>{
-  const url=import.meta.env.BASE_URL+'textures/'+name+'.ktx2'
+  const url=asset('textures/'+name+'.ktx2')
   const [bytes]=await Promise.all([
     fetch(url).then(r=>{if(!r.ok)throw Error('読込エラー '+url);return r.arrayBuffer()}),
     decoder.init()

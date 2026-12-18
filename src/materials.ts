@@ -1,7 +1,8 @@
+import { asset } from './asset'
 import * as T from 'three'
 import { EnvironmentNode, MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu'
 import {
-  Discard, Fn, If, abs, attribute, cameraViewMatrix, cameraWorldMatrix, clamp, diffuseColor, dot,
+  uniform, renderGroup, Discard, Fn, If, abs, attribute, cameraViewMatrix, cameraWorldMatrix, clamp, diffuseColor, dot,
   exp, float, floor, fract, fwidth, mat3, materialEmissive, materialEnvIntensity,
   materialMetalness, materialReference, materialRoughness, max, min, mix, mod, normalView, normalWorld,
   normalWorldGeometry, normalize, pmremTexture, positionViewDirection, positionWorld,
@@ -17,8 +18,10 @@ import { transit, reveal, collapse } from './transit'
 import { avatarVisibility } from './avatarShadow'
 import { agedSurfaceTSL, applyReliefNormalTSL, flutterTSL, type AgeMaps } from './patina'
 
+// Shared by the station materials. Neutral in both eras of the main experience.
+export const stationFinish=uniform(new T.Vector3(1,1,1)).setGroup(renderGroup)
 export async function loadProbes(future=false) {
-  const response=await fetch(import.meta.env.BASE_URL+(future?'afterlight.bin':'daylight.bin'))
+  const response=await fetch(asset(future?'afterlight.bin':'daylight.bin'))
   const data=new Uint16Array(await response.arrayBuffer())
   if(!response.ok||data.length!==cells.x*cells.y*cells.z*24) throw Error('間接光マップを読み込めません')
   const light=new T.Data3DTexture(data,cells.x*6,cells.y,cells.z)
@@ -38,7 +41,7 @@ class RadianceOnlyEnvironmentNode extends EnvironmentNode {
     const refDir:any=positionViewDirection.negate().reflect(normalView)
     const mixed:any=mix(refDir,normalView,pow4(roughness)).normalize()
     const worldDir=mixed.transformDirection(cameraWorldMatrix)
-    const radiance=pmremTexture(envTex,worldDir,roughness).mul(materialEnvIntensity)
+    const radiance=pmremTexture(envTex,worldDir,roughness).mul(materialEnvIntensity).mul(stationFinish.x)
     builder.context.radiance.addAssign(radiance)
     return null
   }
@@ -168,7 +171,7 @@ class StationLightingModel extends PhysicalLightingModel {
   indirectSpecular(builder:any){
     const {field,weather}=this.opts
     const {front:ibl,back:backside}=stationLightPairTSL(field,positionWorld,normalWorld,!!this.leafOpt)
-    builder.context.iblIrradiance.assign(weather?ibl.mul(1.28):ibl)
+    builder.context.iblIrradiance.assign((weather?ibl.mul(1.28):ibl).mul(stationFinish.y))
     super.indirectSpecular(builder)
     if(this.leafOpt && backside){
       builder.context.reflectedLight.indirectDiffuse.addAssign(
@@ -386,7 +389,7 @@ export class StationNodeMaterial extends MeshStandardNodeMaterial {
       ).toVar()
     }
 
-    this.roughnessNode=roughVar
+    this.roughnessNode=roughVar.mul(stationFinish.z).clamp(0,1)
     this.metalnessNode=metalVar
     super.setupVariants(builder)
   }

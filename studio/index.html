@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#161816"><link rel="icon" href="data:,">
+<title>Kōenji • Свет и материалы</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;--accent:#ffd187;--line:#ffffff24;--base:rgba(20,23,23,.84);--space:clamp(12px,2.4vw,27px)}
+body{margin:0;color:#fffcf5;background:#181919;font:14px/1.35 system-ui,sans-serif;user-select:none;overscroll-behavior:none}
+main,#load{position:fixed;inset:0}canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+button,select,.button{font:inherit;background:#ffffff0b;cursor:pointer;border:none;color:inherit;padding:0 13px;border-radius:12px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;touch-action:manipulation}
+button:hover,.button:hover{background:#ffffff21}button:active{background:#ffffff34}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.glass{background:var(--base);backdrop-filter:blur(19px);border:1px solid var(--line);box-shadow:0 4px 16px #0002}
+#bar,#controls,#toast{position:fixed;bottom:calc(var(--space) + env(safe-area-inset-bottom));display:flex;align-items:center;gap:4px;padding:4px;border-radius:17px}
+#bar{right:calc(var(--space) + env(safe-area-inset-right))}#controls{left:calc(var(--space) + env(safe-area-inset-left))}
+#controls button{touch-action:none}#bar button,#controls button{background:transparent}#bar button:hover,#controls button:hover{background:#ffffff12}
+#bar #tune{background:var(--accent);color:#242016;font-weight:600}#bar button:not(#tune),#controls button{width:43px;padding:0}
+#bar select{background:#ffffff12;max-width:138px;padding:0 6px;font-weight:500}option{background:#202222}
+#toast{bottom:calc(78px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 18px;width:max-content;max-width:90%;z-index:3}
+#panel{position:fixed;top:var(--space);right:calc(var(--space) + env(safe-area-inset-right));max-height:calc(100dvh - var(--space)*2 - env(safe-area-inset-bottom));width:min(336px,calc(100vw - var(--space)*2));padding:0 18px 17px;border-radius:22px;overflow:auto;scrollbar-width:thin;background:#161918f5}
+header,.row,.line{display:flex;align-items:center;justify-content:space-between;gap:5px}
+header{position:sticky;top:0;padding:16px 0 12px;background:#161918;z-index:1}
+h1,h2,p{margin:0}h1{font-size:19px;letter-spacing:-.4px}small,#stats{color:#bdc4c0;font-size:12px}
+h2{font-size:12px;color:var(--accent);letter-spacing:1px;text-transform:uppercase;padding:14px 0 8px;border-top:1px solid var(--line);margin-top:12px}
+.row>*{flex:1;padding:0 6px}.row{margin-top:8px;font-size:13px}
+.line{font-size:13px}.line output{color:#d5dad6;font:12px monospace}input[type=range]{width:100%;margin:2px 0 4px;height:24px;accent-color:var(--accent);cursor:pointer}
+#load{display:grid;place-items:center;background:radial-gradient(ellipse at 70% 5%,#353632,#141817 70%);z-index:5}
+#load section{width:min(78vw,340px)}
+#load b{font-size:30px;font-weight:530;letter-spacing:-1.3px}#load p{margin:7px 0 12px;color:#c6c7bf}
+progress{width:100%;height:4px;accent-color:var(--accent)}#escape{margin-top:15px;color:var(--accent)}
+@media(max-width:600px){#tune span{display:none}#bar select{max-width:110px}#controls{bottom:calc(76px + env(safe-area-inset-bottom))}#bar{left:var(--space);justify-content:space-between}#bar select{flex:1;max-width:none}#toast{bottom:140px}}
+@media(max-width:600px) and (orientation:portrait){#panel{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));max-height:47dvh;width:calc(100vw - var(--space)*2)}body:has(#panel:not([hidden])) main{bottom:calc(47dvh + 10px + env(safe-area-inset-bottom))}#toast{bottom:50dvh}}
+</style></head>
+<body>
+<main></main>
+<div id="load"><section><b>Kōenji Studio</b><p id="status" role="status">Запускаем графику…</p><progress max="100" value="4"></progress><button id="escape">Открыть студию GLB</button></section></div>
+<div id="hud" hidden>
+<div class="glass" id="controls">
+<button aria-label="Назад по платформе" id="back"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+<button aria-label="Вперёд по платформе" id="forward"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+</div>
+<div class="glass" id="bar">
+<select aria-label="Профиль света" id="preset"><option>Коэндзи</option><option>После дождя</option><option>Сумерки</option><option disabled>Свой</option></select>
+<button id="view" title="Следующий ракурс" aria-label="Следующий ракурс"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button id="full" title="На весь экран" aria-label="На весь экран"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></svg></button>
+<button id="tune" aria-label="Настроить графику"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg><span>Графика</span></button>
+</div></div>
+<aside id="panel" class="glass" hidden>
+<header><div><h1>Свет и материалы</h1><div id="stats"></div></div><button id="close" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></header>
+<small id="source"></small>
+<div class="row"><button id="open"></button><button id="reset">Сбросить</button></div>
+<input type="file" id="model" accept=".glb" hidden>
+<div id="sliders"></div>
+<h2>Настройки JSON</h2>
+<div class="row"><button id="save">Сохранить</button><button id="read">Загрузить</button></div>
+<input id="json" type="file" accept=".json" hidden>
+</aside>
+<div id="toast" class="glass" role="status" hidden></div>
+<script type="module" src="./main.js"></script>
+</body></html>

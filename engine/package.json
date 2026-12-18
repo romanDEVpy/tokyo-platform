@@ -1,21 +1,48 @@
 {
   "name": "@romandevpy/koenji3d",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Embeddable cinematic Three.js camera, lighting and WebGPU passes extracted from Kōenji Station",
   "license": "MIT",
-  "repository": {"type":"git","url":"git+https://github.com/romanDEVpy/tokyo-platform.git","directory":"engine"},
-  "files": ["dist", "LICENSE", "THREE-LICENSE.txt", "README.md"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/romanDEVpy/tokyo-platform.git",
+    "directory": "engine"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "THREE-LICENSE.txt",
+    "README.md",
+    "AGENTS.md",
+    "ASSETS.md",
+    "tools/audit-glb.mjs"
+  ],
   "exports": {
-    ".": {"types":"./dist/index.d.ts","import":"./dist/index.js"},
-    "./standalone": {"types":"./dist/index.d.ts","import":"./dist/koenji.js"}
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./standalone": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/koenji.js"
+    }
   },
   "sideEffects": false,
-  "peerDependencies": {"three":"0.187.0"},
-  "devDependencies": {"@types/three":"0.187.0","three":"0.187.0","typescript":"5.9.3","vite":"8.4.1","playwright-core":"1.65.2"},
+  "peerDependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.1",
+    "playwright-core": "1.65.2"
+  },
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
-    "test": "npm run build && node tests/browser.mjs",
+    "audit:glb": "node tools/audit-glb.mjs",
+    "test": "node tests/audit.mjs && npm run build && node tests/browser.mjs",
     "demo": "vite --host 127.0.0.1 --port 5328 --open /demo/",
     "offline": "npm run build && node offline.mjs",
     "prepack": "npm run build"

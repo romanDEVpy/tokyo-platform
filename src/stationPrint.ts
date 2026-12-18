@@ -1,3 +1,4 @@
+import { asset } from './asset'
 import { ImageLoader } from 'three'
 import { label, random } from './parts'
 import { rect, txt, ink, mincho, white, orange, type Page } from './stationArt'
@@ -100,8 +101,8 @@ function festival() {
 }
 
 export async function posters() {
-  const loader = new ImageLoader().setPath(import.meta.env.BASE_URL + 'station/')
-  const [fuji, ramen] = await Promise.all([loader.loadAsync('train.webp'), loader.loadAsync('ramen.webp')])
+  const loader = new ImageLoader()
+  const [fuji, ramen] = await Promise.all([loader.loadAsync(asset('station/train.webp')), loader.loadAsync(asset('station/ramen.webp'))])
   const journey = label(800,1100,c => {
     rect(c,'#f9f4e9',0,0,800,1100)
     c.drawImage(fuji,0,0,800,544)

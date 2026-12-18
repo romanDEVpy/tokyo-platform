@@ -5,6 +5,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "studio": "node studio/build.mjs",
+    "test:studio": "npm run studio && node studio/test.mjs",
     "dev": "node scripts/notices.mjs && vite --port 5326 --strictPort",
     "build": "node scripts/notices.mjs && tsc --noEmit && vite build && node scripts/check-release.mjs",
     "typecheck": "tsc --noEmit",

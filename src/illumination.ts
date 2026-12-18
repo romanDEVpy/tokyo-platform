@@ -92,7 +92,7 @@ function reflectionTarget() {
 
 export async function illuminate(scene:T.Scene, renderer:WebGPURenderer, panorama:T.Texture,
                            select:(camera:T.Camera,target:T.RenderTarget|null)=>void,
-                           filter:PMREMGenerator,progress:(step:number)=>void,future=false) {
+                           filter:PMREMGenerator,progress:(step:number)=>void,future=false,sharedSun?:T.DirectionalLight) {
   const dusk=new T.Color(.65,.556,.46), night=new T.Color(.037,.082,.106)
   if(future)dusk.setRGB(.255,.529,.83)
   const fog=scene.fog=new T.FogExp2(dusk,.0076)
@@ -103,7 +103,10 @@ export async function illuminate(scene:T.Scene, renderer:WebGPURenderer, panoram
     fog.color.lerpColors(dusk,night,fade)
     fog.density=future?.0079:.0076+.003*fade
   }
-  const sun=new T.DirectionalLight(future?summerPower:solarPower,1)
+  const sun=sharedSun??new T.DirectionalLight()
+  sun.color.copy(future?summerPower:solarPower)
+  sun.intensity=1
+  sun.target.position.set(0,0,0)
   sun.position.copy(future?summerSun:sunDir).multiplyScalar(128)
   sun.castShadow=true
   const {shadow}=sun
