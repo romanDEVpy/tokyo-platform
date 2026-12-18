@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 // Keep the renderer cacheable independently from the station model.
 export default defineConfig({
   base: './',
+  resolve:{dedupe:['three']},
   worker:{format:'es'},
   build:{
     rolldownOptions:{

@@ -4,3 +4,6 @@ dist/
 /previews/
 *.log
 /public/legal/
+
+/engine/release/
+/engine/*.tgz
