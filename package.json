@@ -5,8 +5,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5326 --strictPort",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node scripts/notices.mjs && vite --port 5326 --strictPort",
+    "build": "node scripts/notices.mjs && tsc --noEmit && vite build && node scripts/check-release.mjs",
     "typecheck": "tsc --noEmit",
     "textures": "python scripts/textures.py",
     "profile": "node scripts/profile.mjs",

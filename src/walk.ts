@@ -112,7 +112,6 @@ export function walker(canvas:HTMLCanvasElement, camera:T.PerspectiveCamera, ui:
     crouchToggle=false
     btnCrouch?.setAttribute('aria-pressed','false')
     transit.restart()
-    ui.resetCrossing()
     begin()
     clear()
   }

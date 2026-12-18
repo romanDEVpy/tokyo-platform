@@ -5,11 +5,23 @@ import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.
 const models={face:'face_landmarker',pose:'pose_landmarker_lite',hands:'hand_landmarker'}
 export type Tracker=keyof typeof models
 
+const integrity={
+  face:'sha256-ZBhOIpsmMQe8K4BMZiXbE0H/K7cxh0sLzC/mVE4Lyf8=',
+  pose:'sha256-WZKeHR7pUodzXd2DOxnPSsRtKbx6/du/Z1PEWWkNV0o=',
+  hands:'sha256-+8KjAIDDxVcJO13fwzRpgTLrNBBEzO4yLM+LzzYHzeE=',
+}
+
 // Separate workers keep lip sync independent of pose and hand inference.
-async function start(kind:Tracker,base:string){
+async function start(kind:Tracker){
+  const model=models[kind]
+  const folder=model.replace(/_lite$/, '')
+  const url='https://storage.googleapis.com/mediapipe-models/'+folder+'/'+model+'/float16/1/'+model+'.task'
+  const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',integrity:integrity[kind]})
+  if(!response.ok)throw Error('Model download failed: '+response.status)
+  const modelAssetBuffer=new Uint8Array(await response.arrayBuffer())
   const files={wasmLoaderPath,wasmBinaryPath}
   const options={runningMode:'VIDEO' as const,baseOptions:{
-    modelAssetPath:base+models[kind]+'.task'
+    modelAssetBuffer
   }}
   if(kind==='face'){
     const task=await FaceLandmarker.createFromOptions(files,{
@@ -65,7 +77,7 @@ self.onmessage=async({data})=>{
     if(frame){
       self.postMessage({result:detect(frame,data.time)})
     }else{
-      detect=await start(data.kind,data.base)
+      detect=await start(data.kind)
       self.postMessage({ready:true})
     }
   }catch(error){

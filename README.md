@@ -1,36 +1,47 @@
-# Kōenji Station
+# Коэндзи · Токио
 
-Walk through Tokyo’s Kōenji Station at sunset in 2026 or in the summer of 2126.
+Интерактивная прогулка по платформе в 17:24 в 2026 году и по затопленной станции летом 2126 года. В основе этой версии лежит [Kōenji Station от norio](https://github.com/norio/tokyo-platform/tree/66be30773d9e396975f0b93f82faf935b3d9e141). Сцена, поезд, освещение, звук и переход между эпохами сохранены. В этой версии появились русский интерфейс, ручная смена года с начала прогулки на телефоне и страница авторов в сборке.
 
-[Play the demo](https://norio.github.io/tokyo-platform/) · [Start in 2126](https://norio.github.io/tokyo-platform/?year=2126)
+## Как запустить
 
-Mobile devices run in first person without loading VRM avatars to reduce memory usage. Move with the left stick and drag to look around.
-
-On desktop, click to start in first person. Press **V** or click the view button to cycle through **FPS → TPS → Stream → FPS**. Look around with the **mouse** and use the **wheel** to zoom in third-person or stream mode. Use **WASD** to move relative to the camera, hold **Shift** to run or **C** to crouch, and press **T** to switch years.
-
-The initial avatar is `public/AvatarSample_L.vrm`. Press **Esc** to release the mouse, then drop a self-contained `.vrm` file anywhere on the page to replace it. Dropped models stay in the browser. **R** restarts the walk with the current avatar. Reload the page to restore the default.
-
-In 2126, press **F** to switch all water reflections between SSR and planar.
-
-Press **P** or click **Stats & quality** to see the render resolution and effective pixel ratio. Press **Esc** to release the pointer. On desktop, select **PixelRatio** to render at 0.50×–2.00× the viewport dimensions, subject to the GPU texture size limit. **Auto** follows the display up to 1.60× and about 3.5 million pixels. The browser remembers your selection.
-
-## Stream mode
-
-From TPS, press **V** or click **TPS → Stream** and allow camera access on localhost or HTTPS. Face the camera with your shoulders in view. The avatar mirrors head movement, blinking, smiles, lip shapes, arm gestures, wrist rotation and individual finger movements. Expression and finger support depend on the VRM. Keep your fingertips, wrists and elbows in frame for best results. When an elbow is out of frame, its position is estimated.
-
-Look straight ahead and press **N** to set your neutral head angle. **Left-drag** to orbit around the avatar and **double-click** to return to the front view without changing the zoom. Use **WASD** to walk relative to the current camera angle and hold **Shift** to run. Switching modes moves the camera around the avatar while preserving the avatar’s position and facing. Hold the same movement keys through a switch to keep walking or running in the original direction. Changing the WASD combination or releasing and pressing again uses the new camera angle.
-
-The avatar turns its head and eyes toward the camera while following your nods and head tilts. Eye contact fades as the camera moves behind the avatar or far above or below the face. Eye movement uses the VRM's look-at settings.
-
-Use the **wheel** to frame the shot, **T** to change the background year and **H** to hide or restore controls. Capture the browser window with OBS and add your microphone there. Tracking runs in browser workers using local models. The page requests video only and does not broadcast or record it. Press **V** again to stop the webcam and return to FPS where you are.
-
-## Development
-
-Run locally with Node.js 24 and a desktop browser with WebGPU.
+Нужны Node.js 24 и браузер с WebGPU. Для доступа с телефона используй HTTPS. На компьютере подойдёт localhost.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-[MIT License](LICENSE) · [Asset credits](CREDITS.md)
+[Открыть локально в 2026 году](http://localhost:5326/?lang=ru) · [Сразу в 2126 год](http://localhost:5326/?year=2126&lang=ru)
+
+Интерфейс использует язык браузера. Параметр `lang` принимает `ru`, `en` или `ja`. Японские вывески в сцене сохраняются на всех языках.
+
+Для публикации выполни `npm run build` и размести весь каталог `dist` на HTTPS-сервере. Команда `npm run preview` запускает локальную проверку сборки на порту 4326. Сборка включает страницу `credits.html` и каталог `legal` с уведомлениями об авторских правах. Их можно открыть при загрузке или на панели статистики.
+
+## Управление
+
+На телефоне левый джойстик отвечает за движение, свайп по сцене поворачивает камеру. Справа находятся смена года, приседание, звук, перезапуск и статистика. В мобильном режиме доступен вид от первого лица, аватар не загружается.
+
+На компьютере щёлкни по сцене, чтобы начать прогулку. Для первого просмотра можно дождаться поезда, чтобы увидеть автоматический переход.
+
+| Действие | Управление |
+| --- | --- |
+| Ходьба, бег, приседание | WASD, Shift, C |
+| Обзор и масштаб от третьего лица | Мышь и колесо |
+| Смена года, перезапуск | T, R |
+| Вид от первого лица, от третьего лица, режим камеры | V |
+| Калибровка лица в режиме камеры | N |
+| Смена отражений на воде в 2126 году | F |
+| Звук, статистика и качество, подсказки | M, P, H |
+| Освободить мышь | Esc |
+
+Для замены аватара перетащи на страницу автономный файл VRM. Перезагрузка возвращает исходную модель.
+
+## Камера и данные
+
+Режим камеры работает на компьютере. После второго нажатия V можно прочитать условия и включить отслеживание. После согласия и разрешения браузера три модели загружаются напрямую с серверов Google (около 17 МБ). Браузер сверяет их контрольные суммы. Если Google недоступен, прогулка работает без отслеживания. Нажми V, чтобы выйти из режима камеры.
+
+Видео обрабатывается локально. Приложение не запрашивает микрофон, не записывает и не транслирует видео. MediaPipe отправляет Google метрики использования и производительности. Подробности приведены в файле MEDIAPIPE-NOTICE.txt в составе сборки.
+
+## Авторы и лицензии
+
+Исходный проект © 2026 norio, [MIT](LICENSE). При распространении сохраняй это уведомление и полный текст лицензии. У аватара есть собственные условия использования. Сведения о нём, текстурах, фотографиях, звуке и библиотеках собраны в [CREDITS.md](CREDITS.md). Проект не является официальным сайтом перевозчика.

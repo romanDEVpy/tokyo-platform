@@ -3,3 +3,4 @@ dist/
 .cache/
 /previews/
 *.log
+/public/legal/

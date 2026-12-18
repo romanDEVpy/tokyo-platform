@@ -2,6 +2,19 @@ import { waterSSR } from './waterline'
 import { isMobile } from './device'
 
 const messages={
+  ru:{
+    controls:{reflectionTitle:'Отражения',planar:'Плоские',ratioAuto:'Авто'},
+    touch:{crouch:'Присесть',mute:'Выключить звук',restart:'Начать заново',perf:'Статистика и лицензии'},
+    touchCanvas:'Станция Коэндзи. Передвигайся левым джойстиком. Проведи пальцем по экрану, чтобы осмотреться.',
+    canvas:'Станция Коэндзи. Щёлкни для старта. Мышь управляет обзором, колесо меняет масштаб в режиме от третьего лица и с камерой. WASD — идти, Shift — бежать, C — присесть, V — сменить вид, N — калибровка лица, T — сменить год, R — заново, M — звук, P — графика, H — подсказки, Esc — освободить мышь. Перетащи файл VRM, чтобы сменить аватар. В 2126 году F переключает отражения.',
+    nowTitle:'Коэндзи, Токио · 17:24',futureTitle:'Коэндзи, Токио · Лето 2126 года',
+    now:'Наши дни',future:'Сто лет спустя',station:'Коэндзи',forward:'В 2126 год',back:'В 2026 год',
+    webgpu:'Не удалось запустить WebGPU. Открой сайт по HTTPS в браузере с поддержкой WebGPU и включи аппаратное ускорение.',
+    hdr:'Для этой сцены нужен графический процессор с поддержкой HDR.',
+    lost:'Потеряно соединение с графическим процессором. Перезагрузи страницу.',
+    compression:'Для сжатых текстур нужна поддержка функции',
+    load:'Не удалось загрузить станцию. Проверь подключение к интернету и попробуй снова.'
+  },
   ja:{
     controls:{reflectionTitle:'水面反射',planar:'平面反射',ratioAuto:'自動'},
     touch:{crouch:'かがむ',mute:'消音',restart:'最初から',perf:'負荷表示'},
@@ -56,7 +69,9 @@ export function stationUI(startInFuture:boolean){
   const line=loading.querySelector<HTMLElement>('.line')!
   let text=messages.en
   let age=startInFuture?1:0, future=startInFuture, finish=0
-  let crossed=startInFuture
+  const progress=document.getElementById('percent')!
+  document.getElementById('reload')!.onclick=()=>location.reload()
+  if(startInFuture)document.getElementById('clock')!.textContent='2126'
   let failure:StartupError | 'load' | undefined
   let peekTimer=0
   let onPerfToggle:(()=>boolean)|undefined
@@ -75,8 +90,6 @@ export function stationUI(startInFuture:boolean){
 
   function updateTime(){
     reflections.hidden=age===0
-    if(age===1)crossed=true
-    mobileCross.hidden=!crossed
     year.textContent=String(2026+Math.round(age*100))
     era.textContent=age===1?text.future:age===0?text.now:text.station
     const dest=future?text.back:text.forward
@@ -87,7 +100,7 @@ export function stationUI(startInFuture:boolean){
   }
 
   function localize(){
-    text=document.documentElement.lang==='ja'?messages.ja:messages.en
+    text=messages[document.documentElement.lang as keyof typeof messages] ?? messages.en
     for(const [id,label] of Object.entries(text.controls))document.getElementById(id)!.textContent=label
     btnCrouch.setAttribute('aria-label',text.touch.crouch)
     btnMute.setAttribute('aria-label',text.touch.mute)
@@ -106,12 +119,9 @@ export function stationUI(startInFuture:boolean){
   return {
     ready(){
       cross.disabled=false
+      mobileCross.hidden=false
       touchUI.setAttribute('aria-hidden',String(!isMobile))
       document.body.classList.add('ready')
-    },
-    resetCrossing(){
-      crossed=false
-      mobileCross.hidden=true
     },
     acknowledgeTravel(){
       if(travelUsed)return
@@ -143,6 +153,7 @@ export function stationUI(startInFuture:boolean){
       }
     },
     progress(percent:number){
+      progress.textContent=Math.round(percent)+'%'
       line.style.setProperty('--progress',String(percent/100))
       line.setAttribute('aria-valuenow',String(Math.round(percent)))
     },

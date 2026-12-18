@@ -87,6 +87,7 @@ export function createAvatar(){
   let reset=true,request=0
   const status=document.getElementById('avatarStatus')!
   let timeout=0
+  const ru=()=>document.documentElement.lang==='ru'
   const ja=()=>document.documentElement.lang==='ja'
   function message(text:string,ms=0){
     clearTimeout(timeout)
@@ -96,7 +97,7 @@ export function createAvatar(){
 
   async function load(file?:File){
     const id=++request
-    if(file)message(ja()?'VRM を読み込み中…':'Loading VRM…')
+    if(file)message(ja()?'VRM を読み込み中…':ru()?'Загрузка VRM…':'Loading VRM…')
     try{
       const data=file?await file.arrayBuffer():await fetch(import.meta.env.BASE_URL+sample).then(r=>{
         if(!r.ok)throw new Error(r.statusText)
@@ -122,7 +123,7 @@ export function createAvatar(){
     }catch(error){
       if(id!==request)return
       console.warn('VRM load failed',error)
-      message(ja()?'読み込めませんでした。別の VRM をドロップしてください。':'Could not load avatar. Drop another VRM file.',file?5000:0)
+      message(ja()?'読み込めませんでした。別の VRM をドロップしてください。':ru()?'Аватар не загрузился. Перетащи другой файл VRM.':'Could not load avatar. Drop another VRM file.',file?5000:0)
     }
   }
 
@@ -141,7 +142,7 @@ export function createAvatar(){
     document.body.classList.remove('dropping')
     const file=e.dataTransfer?.files[0]
     if(!file || !/\.vrm$/i.test(file.name)){
-      message(ja()?'.vrm ファイルをドロップしてください。':'Drop a .vrm file.',3500)
+      message(ja()?'.vrm ファイルをドロップしてください。':ru()?'Перетащи файл .vrm.':'Drop a .vrm file.',3500)
       return
     }
     void ready.then(()=>load(file))

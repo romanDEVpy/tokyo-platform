@@ -3,20 +3,26 @@ import type { Face, Hand, Pose, Tracker } from './tracking.worker'
 export type Capture={face?:Face,pose?:Pose,hands?:Hand[],neutral?:Pick<Face,'pitch'|'yaw'|'roll'>}
 
 const messages={
-  permission:['カメラの許可を待っています','Waiting for camera permission'],
-  loading:['トラッキングを準備中…','Loading tracking…'],
-  search:['顔をカメラに向けてください','Look at the camera'],
-  tracking:['トラッキング中','Tracking'],
-  centered:['正面を設定しました','Centered'],
-  denied:['ブラウザでカメラを許可してください','Allow camera access in the browser'],
-  camera:['カメラを接続し、他のアプリの使用状況を確認してください','Check the camera connection and close other camera apps'],
-  unavailable:['カメラには HTTPS または localhost が必要です','Camera requires HTTPS or localhost'],
-  failed:['トラッキングを開始できませんでした','Could not start tracking']
+  consent:[
+    '映像は端末で処理されます。Google からモデル（約17 MB）を取得し、MediaPipe の利用状況と性能の指標を Google に送信します。V で戻ります。',
+    'Video stays on this device. Models download from Google (17 MB). MediaPipe sends usage and performance metrics to Google. Press V to leave.',
+    'Видео обрабатывается на устройстве. Модели загрузятся с серверов Google (17 МБ). MediaPipe отправляет Google статистику использования и производительности. Нажми V для выхода.'
+  ],
+  permission:['カメラの許可を待っています','Waiting for camera permission','Ожидаем разрешения на доступ к камере'],
+  loading:['トラッキングを準備中…','Loading tracking…','Настраиваем отслеживание…'],
+  search:['顔をカメラに向けてください','Look at the camera','Посмотри в камеру'],
+  tracking:['トラッキング中','Tracking','Отслеживание включено'],
+  centered:['正面を設定しました','Centered','Положение лица сохранено'],
+  denied:['ブラウザでカメラを許可してください','Allow camera access in the browser','Разреши доступ к камере в браузере'],
+  camera:['カメラを接続し、他のアプリの使用状況を確認してください','Check the camera connection and close other camera apps','Проверь подключение камеры и закрой другие приложения с доступом к ней'],
+  unavailable:['カメラには HTTPS または localhost が必要です','Camera requires HTTPS or localhost','Для камеры нужен HTTPS или localhost'],
+  failed:['トラッキングを開始できませんでした','Could not start tracking','Не удалось запустить отслеживание. Проверь доступ к серверам Google.']
 }
 type Status=keyof typeof messages
 
 export function webcam(){
   const label=document.getElementById('cameraStatus')!
+  const enable=document.getElementById('enableCamera')!
   const retry=document.getElementById('retryCamera')!
   const center=document.querySelector<HTMLButtonElement>('#centerFace')!
   let feedback=0
@@ -24,7 +30,7 @@ export function webcam(){
   let capture:Capture={}
   let status:Status='permission'
   function display(){
-    label.textContent=messages[status][document.documentElement.lang==='ja'?0:1]
+    label.textContent=messages[status][document.documentElement.lang==='ja'?0:document.documentElement.lang==='ru'?2:1]
     center.disabled=!capture.face
     label.classList.toggle('tracking',!center.disabled)
   }
@@ -124,7 +130,7 @@ export function webcam(){
           },kind==='hands'?130:220)
         }else if(kind==='face' && status==='loading')show('search')
       }
-      worker.postMessage({kind,base:new URL(import.meta.env.BASE_URL,document.baseURI).href})
+      worker.postMessage({kind})
       return (time:number)=>{
         if(busy||time-last<interval)return
         const frame=new VideoFrame(video)
@@ -148,7 +154,17 @@ export function webcam(){
     }catch(error){fail('failed',error)}
   }
 
+  function offer(){
+    status='consent'
+    retry.hidden=true
+    enable.hidden=false
+    display()
+  }
+  enable.onclick=()=>{
+    enable.hidden=true
+    void start()
+  }
   retry.onclick=start
   center.onclick=recenter
-  return {start,stop,recenter,get capture(){return capture}}
+  return {start:offer,stop,recenter,get capture(){return capture}}
 }
